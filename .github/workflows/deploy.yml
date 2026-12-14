@@ -30,7 +30,7 @@ jobs:
           SERVER_PID=$!
           sleep 2
           curl -fsS http://localhost:8080/health
-          curl -fsS http://localhost:8080/api/tasks
+          curl -fsS http://localhost:8080/ | grep -q "Hello Java"
           kill $SERVER_PID
 
   deploy:
