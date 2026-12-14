@@ -1,4 +1,4 @@
-name: Build and Deploy Java App
+name: Build and Deploy Spring Boot App
 
 on:
   push:
@@ -13,24 +13,28 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Setup Java 21
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '17'
+          cache: maven
 
-      - name: Compile Java source
-        run: |
-          mkdir -p out
-          javac -encoding UTF-8 -d out src/Main.java
+      - name: Build with Maven
+        run: mvn -B -DskipTests clean package
 
-      - name: Smoke test HTTP server
+      - name: Smoke test Spring Boot app
         run: |
-          java -cp out Main &
+          java -jar target/*.jar &
           SERVER_PID=$!
-          sleep 2
+          for i in $(seq 1 25); do
+            if curl -fsS http://localhost:8080/health; then
+              break
+            fi
+            sleep 1
+          done
           curl -fsS http://localhost:8080/health
-          curl -fsS http://localhost:8080/ | grep -q "Hello Java"
+          curl -fsS http://localhost:8080/ | grep -q "Hello Spring Boot"
           kill $SERVER_PID
 
   deploy:

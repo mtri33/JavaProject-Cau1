@@ -1,10 +1,11 @@
-FROM eclipse-temurin:21-jdk-alpine AS build
+FROM maven:3.9-eclipse-temurin-17-alpine AS build
 WORKDIR /app
+COPY pom.xml .
 COPY src ./src
-RUN mkdir -p out && javac -encoding UTF-8 -d out src/Main.java
+RUN mvn -B -DskipTests clean package
 
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:17-jre-alpine
 WORKDIR /app
-COPY --from=build /app/out ./out
+COPY --from=build /app/target/*.jar app.jar
 EXPOSE 8080
-CMD ["java", "-cp", "out", "Main"]
+ENTRYPOINT ["java", "-jar", "app.jar"]
