@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quản Lý Công Việc — Java Web App</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <div>
+        <h1>Quản Lý Công Việc</h1>
+        <p class="subtitle">Bài 1 — Java HTTP Server &amp; CI/CD GitHub Actions</p>
+      </div>
+      <span class="badge">Java 21/23</span>
+    </header>
+
+    <form id="task-form" class="task-form">
+      <input
+        id="task-input"
+        type="text"
+        name="title"
+        placeholder="Nhập công việc mới..."
+        maxlength="120"
+        required
+      >
+      <button type="submit" class="btn btn-primary">Thêm công việc</button>
+    </form>
+
+    <div class="stats">
+      <span>Tổng: <strong id="total-count">0</strong></span>
+      <span>Hoàn thành: <strong id="done-count">0</strong></span>
+    </div>
+
+    <ul id="task-list" class="task-list"></ul>
+    <p id="empty-state" class="empty-state" hidden>Chưa có công việc nào. Hãy thêm công việc đầu tiên!</p>
+  </main>
+
+  <script>
+    const taskList = document.getElementById('task-list');
+    const emptyState = document.getElementById('empty-state');
+    const totalCount = document.getElementById('total-count');
+    const doneCount = document.getElementById('done-count');
+    const taskForm = document.getElementById('task-form');
+    const taskInput = document.getElementById('task-input');
+
+    async function loadTasks() {
+      const res = await fetch('/api/tasks');
+      const tasks = await res.json();
+      renderTasks(tasks);
+    }
+
+    function renderTasks(tasks) {
+      taskList.innerHTML = '';
+      totalCount.textContent = String(tasks.length);
+      doneCount.textContent = String(tasks.filter(t => t.done).length);
+      emptyState.hidden = tasks.length > 0;
+
+      for (const task of tasks) {
+        const li = document.createElement('li');
+        li.className = 'task-item' + (task.done ? ' done' : '');
+
+        const titleSpan = document.createElement('span');
+        titleSpan.className = 'task-title';
+        titleSpan.textContent = task.title;
+
+        const actions = document.createElement('div');
+        actions.className = 'task-actions';
+
+        const toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.className = 'btn btn-secondary';
+        toggleBtn.textContent = task.done ? 'Chưa xong' : 'Hoàn thành';
+        toggleBtn.addEventListener('click', () => postForm('/api/tasks/toggle', { id: task.id }));
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.type = 'button';
+        deleteBtn.className = 'btn btn-danger';
+        deleteBtn.textContent = 'Xóa';
+        deleteBtn.addEventListener('click', () => postForm('/api/tasks/delete', { id: task.id }));
+
+        actions.append(toggleBtn, deleteBtn);
+        li.append(titleSpan, actions);
+        taskList.appendChild(li);
+      }
+    }
+
+    async function postForm(url, data) {
+      await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+        body: new URLSearchParams(data)
+      });
+      await loadTasks();
+    }
+
+    taskForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const title = taskInput.value.trim();
+      if (!title) return;
+      taskInput.value = '';
+      await postForm('/api/tasks', { title });
+    });
+
+    loadTasks();
+  </script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+name: Build and Deploy Java App
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Compile Java source
+        run: |
+          mkdir -p out
+          javac -encoding UTF-8 -d out src/Main.java
+
+      - name: Smoke test HTTP server
+        run: |
+          java -cp out Main &
+          SERVER_PID=$!
+          sleep 2
+          curl -fsS http://localhost:8080/health
+          curl -fsS http://localhost:8080/api/tasks
+          kill $SERVER_PID
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check deploy hook secret
+        id: check
+        env:
+          RENDER_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -n "$RENDER_HOOK" ]; then
+            echo "has_hook=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_hook=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Trigger Render Deploy Hook
+        if: steps.check.outputs.has_hook == 'true'
+        env:
+          RENDER_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: curl -fsS -X POST "$RENDER_HOOK"
+
+      - name: Print setup hint if secret is missing
+        if: steps.check.outputs.has_hook != 'true'
+        run: |
+          echo "Build succeeded! To enable automatic deploy to Render:"
+          echo "1. Create a Web Service on Render (Docker runtime) connected to this GitHub repo."
+          echo "2. Copy the Deploy Hook URL from Render -> Settings -> Deploy Hook."
+          echo "3. Add it in GitHub -> Settings -> Secrets and variables -> Actions -> RENDER_DEPLOY_HOOK_URL."
